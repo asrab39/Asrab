@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>لعبة احترافية - اضرب الهدف</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background: linear-gradient(145deg, #0a0f1e 0%, #0c1222 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Segoe UI', 'Poppins', system-ui, -apple-system, 'Roboto', sans-serif;
+            touch-action: manipulation;
+        }
+
+        /* حاوية اللعبة تناسب أي شاشة */
+        .game-container {
+            width: 100%;
+            max-width: 450px;
+            margin: 0 auto;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* لوحة المعلومات */
+        .stats-panel {
+            background: rgba(20, 28, 44, 0.7);
+            backdrop-filter: blur(12px);
+            border-radius: 48px;
+            padding: 12px 20px;
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            border: 1px solid rgba(255, 215, 0, 0.3);
+            box-shadow: 0 8px 20px rgba(0,0,0,0.3);
+        }
+
+        .score-box, .time-box {
+            background: #00000066;
+            padding: 8px 18px;
+            border-radius: 40px;
+            text-align: center;
+            backdrop-filter: blur(4px);
+        }
+
+        .score-box span:first-child, .time-box span:first-child {
+            font-size: 0.8rem;
+            letter-spacing: 1px;
+            color: #aab3cf;
+            display: block;
+        }
+
+        .score-box span:last-child, .time-box span:last-child {
+            font-size: 2rem;
+            font-weight: 800;
+            color: #ffd966;
+            line-height: 1;
+            text-shadow: 0 0 5px #ff9900;
+        }
+
+        /* زر إعادة الضبط */
+        .reset-btn {
+            background: #ff5722;
+            border: none;
+            width: 48px;
+            height: 48px;
+            border-radius: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.8rem;
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(255,87,34,0.4);
+            transition: transform 0.1s ease;
+            color: white;
+        }
+
+        .reset-btn:active {
+            transform: scale(0.92);
+        }
+
+        /* ساحة اللعب - شبكة ديناميكية تناسب الهاتف */
+        .play-area {
+            background: radial-gradient(circle at 30% 20%, #1e2a3a, #0b0f17);
+            border-radius: 48px;
+            width: 100%;
+            aspect-ratio: 1 / 1; /* مربع مثالي لسهولة اللمس */
+            position: relative;
+            box-shadow: inset 0 0 30px rgba(0,0,0,0.6), 0 20px 35px rgba(0,0,0,0.4);
+            border: 2px solid rgba(255,200,100,0.2);
+            touch-action: none;
+            overflow: hidden;
+        }
+
+        /* الأهداف (الفقاعات/الدوائر) */
+        .target {
+            position: absolute;
+            width: 18%;
+            max-width: 85px;
+            min-width: 55px;
+            aspect-ratio: 1 / 1;
+            background: radial-gradient(circle at 35% 35%, #ffb347, #ff6600);
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: 0 12px 18px rgba(0,0,0,0.3), inset 0 2px 4px rgba(255,255,200,0.7);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.8rem;
+            font-weight: bold;
+            color: white;
+            text-shadow: 0 2px 3px black;
+            transition: transform 0.05s linear;
+            will-change: transform;
+            touch-action: manipulation;
+            border: 1px solid rgba(255,215,0,0.6);
+        }
+
+        /* تأثير الضغط على الهدف */
+        .target:active {
+            transform: scale(0.85);
+            filter: brightness(1.2);
+        }
+
+        /* شاشة البداية/النهاية */
+        .overlay-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.85);
+            backdrop-filter: blur(8px);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 200;
+            flex-direction: column;
+            font-family: inherit;
+            transition: all 0.3s;
+        }
+
+        .modal-card {
+            background: linear-gradient(145deg, #1e2a3a, #0f1722);
+            padding: 30px 20px;
+            border-radius: 64px;
+            width: 85%;
+            max-width: 320px;
+            text-align: center;
+            border: 1px solid gold;
+            box-shadow: 0 25px 40px black;
+        }
+
+        .modal-card h2 {
+            color: #ffb347;
+            font-size: 2.2rem;
+            margin-bottom: 20px;
+        }
+
+        .modal-card p {
+            color: #eee;
+            margin: 15px 0;
+            font-size: 1.2rem;
+        }
+
+        .play-again {
+            background: #ff9800;
+            border: none;
+            padding: 14px 28px;
+            border-radius: 60px;
+            font-size: 1.3rem;
+            font-weight: bold;
+            color: #1f1f2f;
+            margin-top: 20px;
+            width: 80%;
+            cursor: pointer;
+            transition: 0.1s linear;
+            box-shadow: 0 4px 0 #b45f06;
+        }
+
+        .play-again:active {
+            transform: translateY(2px);
+            box-shadow: 0 2px 0 #b45f06;
+        }
+
+        .hide {
+            display: none;
+        }
+
+        /* إرشادات للمس */
+        .tip {
+            margin-top: 18px;
+            background: rgba(0,0,0,0.5);
+            padding: 8px 18px;
+            border-radius: 50px;
+            font-size: 0.75rem;
+            color: #ccc;
+            text-align: center;
+        }
+
+        @media (max-width: 480px) {
+            .target {
+                font-size: 1.4rem;
+                min-width: 50px;
+            }
+            .score-box span:last-child, .time-box span:last-child {
+                font-size: 1.5rem;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="game-container">
+    <div class="stats-panel">
+        <div class="score-box">
+            <span>⭐ النقاط</span>
+            <span id="scoreValue">0</span>
+        </div>
+        <button class="reset-btn" id="resetGameBtn" aria-label="إعادة اللعبة">🔄</button>
+        <div class="time-box">
+            <span>⏱️ الوقت</span>
+            <span id="timerValue">30</span>
+        </div>
+    </div>
+
+    <div class="play-area" id="playArea"></div>
+    <div class="tip">
+        👆 اضغط على الدوائر البرتقالية بسرعة | كل هدف = +10 نقاط
+    </div>
+</div>
+
+<!-- شاشة انتهاء اللعبة -->
+<div id="gameOverlay" class="overlay-screen hide">
+    <div class="modal-card">
+        <h2>🏆 انتهت اللعبة</h2>
+        <p>نتيجتك النهائية:</p>
+        <p style="font-size: 3rem; font-weight: bold; color: #ffcc44;" id="finalScoreSpan">0</p>
+        <button class="play-again" id="restartButton">▶ العب مجدداً</button>
+    </div>
+</div>
+
+<script>
+    (function(){
+        // ---------- عناصر DOM ----------
+        const playArea = document.getElementById('playArea');
+        const scoreSpan = document.getElementById('scoreValue');
+        const timerSpan = document.getElementById('timerValue');
+        const resetBtn = document.getElementById('resetGameBtn');
+        const overlay = document.getElementById('gameOverlay');
+        const finalScoreSpan = document.getElementById('finalScoreSpan');
+        const restartButton = document.getElementById('restartButton');
+
+        // ---------- متغيرات اللعبة ----------
+        let score = 0;
+        let timeLeft = 30;       // 30 ثانية مثيرة
+        let gameActive = true;
+        let timerInterval = null;
+        let activeTargets = [];   // لتخزين عناصر الأهداف الحالية
+        let spawnInterval = null;
+
+        // تكوين spawn الأهداف (كل 0.7 ثانية تقريباً)
+        const SPAWN_DELAY_MS = 700;
+        const MAX_TARGETS_ON_SCREEN = 7;
+        const POINTS_PER_HIT = 10;
+
+        // تحديث واجهة النقاط
+        function updateScoreUI() {
+            scoreSpan.innerText = score;
+        }
+
+        // تحديث واجهة الوقت
+        function updateTimerUI() {
+            timerSpan.innerText = timeLeft;
+        }
+
+        // إزالة كل الأهداف من الساحة
+        function removeAllTargets() {
+            for(let i = 0; i < activeTargets.length; i++) {
+                const t = activeTargets[i];
+                if(t && t.parentNode) t.removeEventListener('click', targetClickHandler);
+                if(t && t.parentNode) t.remove();
+            }
+            activeTargets = [];
+        }
+
+        // معالج النقر على الهدف (حدث اللمس أو الفأرة)
+        function targetClickHandler(e) {
+            if(!gameActive) return;
+            e.stopPropagation();
+            const targetElem = e.currentTarget;
+            // نتأكد أن الهدف لا يزال موجوداً في الساحة
+            if(!targetElem.parentNode) return;
+            
+            // إضافة النقاط
+            score += POINTS_PER_HIT;
+            updateScoreUI();
+            
+            // تأثير إزالة سريع
+            if(targetElem && targetElem.parentNode) {
+                // إزالة المستمع أولاً ثم العنصر
+                targetElem.removeEventListener('click', targetClickHandler);
+                targetElem.removeEventListener('touchstart', targetTouchHandler);
+                targetElem.remove();
+                // إزالته من المصفوفة النشطة
+                const idx = activeTargets.indexOf(targetElem);
+                if(idx !== -1) activeTargets.splice(idx,1);
+            }
+            
+            // إضافة تأثير صوتي وهمي (نبض بسيط - لا حاجة لصوت حقيقي، يمكن إضافة اهتزاز اختياري)
+            // نضيف اهتزاز خفيف للمساعدة في الشعور (إذا كانت المتصفحات تدعم)
+            if(navigator.vibrate) navigator.vibrate(50);
+        }
+        
+        // نفس المعالج للمس
+        function targetTouchHandler(e) {
+            e.preventDefault();
+            targetClickHandler(e);
+        }
+
+        // إنشاء هدف جديد في موقع عشوائي داخل الـ playArea
+        function spawnTarget() {
+            if(!gameActive) return;
+            if(activeTargets.length >= MAX_TARGETS_ON_SCREEN) return;
+            
+            const target = document.createElement('div');
+            target.className = 'target';
+            
+            // إضافة رمز أو تعبير وجه
+            const icons = ['🎯', '⚡', '💥', '👊', '🔫', '💢', '🔥'];
+            const randomIcon = icons[Math.floor(Math.random() * icons.length)];
+            target.innerText = randomIcon;
+            
+            // تحديد حجم عشوائي ما بين 55px و 85px بطريقة نسبية
+            const areaRect = playArea.getBoundingClientRect();
+            if(areaRect.width === 0) return;
+            
+            // تجنب الخروج من الحدود
+            const targetSizePercent = 0.14 + Math.random() * 0.07; // 14% إلى 21% من عرض منطقة اللعب
+            const targetSizePx = Math.min(areaRect.width * targetSizePercent, 85);
+            target.style.width = `${targetSizePx}px`;
+            target.style.height = `${targetSizePx}px`;
+            
+            // حدود الحركة (نسبة مئوية)
+            const maxLeft = Math.max(0, areaRect.width - targetSizePx);
+            const maxTop = Math.max(0, areaRect.height - targetSizePx);
+            let leftPos = Math.random() * maxLeft;
+            let topPos = Math.random() * maxTop;
+            
+            // تطبيق الموضع المطلق
+            target.style.left = `${leftPos}px`;
+            target.style.top = `${topPos}px`;
+            
+            // إضافة المستمعين (للمس والفأرة معًا)
+            target.addEventListener('click', targetClickHandler);
+            target.addEventListener('touchstart', targetTouchHandler, {passive: false});
+            
+            playArea.appendChild(target);
+            activeTargets.push(target);
+            
+            // مهلة: إذا بقي الهدف أكثر من 2.5 ثانية يختفي آلياً (للحفاظ على التحدي)
+            setTimeout(() => {
+                if(target && target.parentNode && gameActive) {
+                    const index = activeTargets.indexOf(target);
+                    if(index !== -1) {
+                        target.removeEventListener('click', targetClickHandler);
+                        target.removeEventListener('touchstart', targetTouchHandler);
+                        target.remove();
+                        activeTargets.splice(index,1);
+                    }
+                }
+            }, 2300);
+        }
+
+        // إنهاء اللعبة وإظهار النتيجة
+        function endGame() {
+            gameActive = false;
+            if(timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+            if(spawnInterval) {
+                clearInterval(spawnInterval);
+                spawnInterval = null;
+            }
+            // إزالة كل الأهداف المتبقية
+            removeAllTargets();
+            
+            // عرض الشاشة النهائية
+            finalScoreSpan.innerText = score;
+            overlay.classList.remove('hide');
+        }
+
+        // بدء المؤقت
+        function startTimer() {
+            if(timerInterval) clearInterval(timerInterval);
+            timerInterval = setInterval(() => {
+                if(!gameActive) return;
+                if(timeLeft <= 1) {
+                    timeLeft = 0;
+                    updateTimerUI();
+                    endGame();
+                } else {
+                    timeLeft--;
+                    updateTimerUI();
+                }
+            }, 1000);
+        }
+
+        // بدء spawn الأهداف
+        function startSpawning() {
+            if(spawnInterval) clearInterval(spawnInterval);
+            spawnInterval = setInterval(() => {
+                if(gameActive) {
+                    spawnTarget();
+                    // أحياناً spawn سريع إضافي إذا كان عدد الأهداف قليلاً لزيادة المتعة
+                    if(gameActive && activeTargets.length < 3 && Math.random() < 0.4) {
+                        setTimeout(() => { if(gameActive) spawnTarget(); }, 80);
+                    }
+                }
+            }, SPAWN_DELAY_MS);
+        }
+
+        // إعادة ضبط كل شيء (بدء لعبة جديدة)
+        function resetAndStart() {
+            // إيقاف أي عمليات جارية
+            if(timerInterval) clearInterval(timerInterval);
+            if(spawnInterval) clearInterval(spawnInterval);
+            removeAllTargets();
+            
+            // إعادة تعيين المتغيرات
+            score = 0;
+            timeLeft = 30;
+            gameActive = true;
+            updateScoreUI();
+            updateTimerUI();
+            
+            // إخفاء الشاشة المنبثقة
+            overlay.classList.add('hide');
+            
+            // بدأ المؤتمر + spawn
+            startTimer();
+            startSpawning();
+            
+            // إضافة بعض الأهداف الأولية لتبدأ فورية
+            for(let i=0; i<3; i++) {
+                setTimeout(() => { if(gameActive) spawnTarget(); }, i*120);
+            }
+        }
+
+        // معالج الضغط على زر الإعادة السريع
+        function quickReset() {
+            if(timerInterval) clearInterval(timerInterval);
+            if(spawnInterval) clearInterval(spawnInterval);
+            removeAllTargets();
+            resetAndStart();
+        }
+
+        // حدث تغيير حجم الشاشة لضبط مواضع العناصر غير الثابتة
+        function handleResize() {
+            if(!gameActive) return;
+            // لا نغير مواقع الأهداف الموجودة لتجنب الارتباك، ولكن سيكون spawn قادم مناسب
+            // فقط نضمن أن منطقة اللعب محدثة لأي هدف جديد
+        }
+        
+        // ربط الأحداث
+        resetBtn.addEventListener('click', () => {
+            if(!gameActive || confirm("هل تريد بدء جولة جديدة؟")) {
+                quickReset();
+            }
+        });
+        restartButton.addEventListener('click', () => {
+            quickReset();
+        });
+        
+        window.addEventListener('resize', () => {
+            // نضمن أن الأهداف الحالية لا تخرج عن الحدود بطريقة بسيطة
+            if(!gameActive) return;
+            const areaRect = playArea.getBoundingClientRect();
+            for(let t of activeTargets) {
+                if(t && t.parentNode) {
+                    const tWidth = t.offsetWidth;
+                    const tHeight = t.offsetHeight;
+                    let left = parseFloat(t.style.left);
+                    let top = parseFloat(t.style.top);
+                    let maxLeft = Math.max(0, areaRect.width - tWidth);
+                    let maxTop = Math.max(0, areaRect.height - tHeight);
+                    if(left > maxLeft) t.style.left = `${maxLeft}px`;
+                    if(top > maxTop) t.style.top = `${maxTop}px`;
+                    if(left < 0) t.style.left = '0px';
+                    if(top < 0) t.style.top = '0px';
+                }
+            }
+        });
+        
+        // بدء اللعبة تلقائياً عند تحميل الصفحة
+        resetAndStart();
+        
+        // منع السحب والتمرير العرضي داخل منطقة اللعب لتحسين تجربة اللمس
+        playArea.addEventListener('touchstart', (e) => {
+            // لا نمنع كل اللمسات، ولكن نمنع فقط إذا كان الهدف قد تعامل مع الحدث منفرداً
+            // نترك السلوك الافتراضي طبيعي لتمرير الصفحة خارج المنطقة
+            if(e.target === playArea) {
+                // منع السحب الطويل ولكن غير ضار
+                e.preventDefault();
+            }
+        }, { passive: false });
+        
+        // تحسين أداء اللمس: منع القوائم المنبثقة
+        document.querySelectorAll('.target, .reset-btn, .play-again').forEach(el => {
+            el.addEventListener('contextmenu', (e) => e.preventDefault());
+        });
+    })();
+</script>
+</body>
+</html>
